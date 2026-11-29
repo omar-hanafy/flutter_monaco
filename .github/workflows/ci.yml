@@ -27,19 +27,13 @@ jobs:
           RELEASE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           version=$(awk '/^version:/ { print $2; exit }' pubspec.yaml)
-          if [[ -z "$version" ]]; then
-            echo "Missing package version."
-            exit 1
-          fi
-          case "$RELEASE_BRANCH:$version" in
-            main:*-*) echo "Main requires a stable version."; exit 1 ;;
-            dev:*-*) ;;
-            dev:*) echo "Dev requires a prerelease version."; exit 1 ;;
-          esac
+          bash .github/scripts/check-release-channel.sh "$RELEASE_BRANCH" "$version"
       - name: Install dependencies
         run: dart pub get
-      - name: Test release tag retry logic
-        run: bash .github/scripts/check-release-tag.sh --self-test
+      - name: Test release channels and tag retries
+        run: |
+          bash .github/scripts/check-release-channel.sh --self-test
+          bash .github/scripts/check-release-tag.sh --self-test
       - name: Validate AI extensions
         run: dart run tool/validate_ai_extensions.dart
       - name: Check formatting

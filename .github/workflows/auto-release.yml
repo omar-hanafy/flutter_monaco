@@ -42,16 +42,12 @@ jobs:
             echo "Failed to read package name or version from pubspec.yaml"
             exit 1
           fi
-          if [ "${GITHUB_REF_NAME}" = "main" ] && echo "$version" | grep -q '-'; then
-            echo "Main requires a stable version (no pre-release suffix)."
-            exit 1
-          fi
-          if [ "${GITHUB_REF_NAME}" = "dev" ] && ! echo "$version" | grep -q '-'; then
-            echo "Dev requires a pre-release version suffix (e.g. -dev.1)."
-            exit 1
-          fi
-          echo "tag=${package}-v${version}" >> "$GITHUB_OUTPUT"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          prerelease=$(bash .github/scripts/check-release-channel.sh "$GITHUB_REF_NAME" "$version")
+          {
+            echo "prerelease=$prerelease"
+            echo "tag=${package}-v${version}"
+            echo "version=${version}"
+          } >> "$GITHUB_OUTPUT"
       - name: Read this version's release notes
         if: steps.changes.outputs.changed == 'true'
         env:
@@ -91,4 +87,4 @@ jobs:
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           body_path: ${{ runner.temp }}/release-notes.md
-          prerelease: ${{ contains(steps.tag.outputs.version, '-') || github.ref_name == 'dev' }}
+          prerelease: ${{ steps.tag.outputs.prerelease == 'true' }}
