@@ -369,8 +369,7 @@ void main() {
 
     test('a second pageReady emits on pageReloads and fails in-flight invokes '
         'with MonacoPageReloadedError', () async {
-      final reloads = <MonacoPageReload>[];
-      protocol.pageReloads.listen(reloads.add);
+      final reloadEvents = protocol.pageReloads.toList();
 
       final inFlight = protocol.invoke('document.getText', {
         'uri': null,
@@ -388,6 +387,8 @@ void main() {
           ),
         ),
       );
+      protocol.dispose();
+      final reloads = await reloadEvents;
       expect(reloads, hasLength(1));
       expect(reloads.single.handshake.monacoVersion, 'test');
     });
@@ -429,8 +430,7 @@ void main() {
 
     test('a version-skewed reload fails in-flight invokes but does not emit a '
         'recoverable reload', () async {
-      final reloads = <MonacoPageReload>[];
-      protocol.pageReloads.listen(reloads.add);
+      final reloadEvents = protocol.pageReloads.toList();
 
       final inFlight = protocol.invoke('document.getText', {
         'uri': null,
@@ -442,8 +442,8 @@ void main() {
       );
 
       await expectLater(inFlight, throwsA(isA<MonacoPageReloadedError>()));
-      await Future<void>.delayed(Duration.zero);
-      expect(reloads, isEmpty);
+      protocol.dispose();
+      expect(await reloadEvents, isEmpty);
     });
 
     test('invokes issued after the reload land on the new page', () async {
