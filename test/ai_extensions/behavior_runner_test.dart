@@ -7,6 +7,7 @@ import '../../tool/ai_extension_behavior_runner.dart';
 void main() {
   final repositoryRoot = _findRepositoryRoot();
   final cases = loadEvaluationCases(repositoryRoot);
+  final currentVersion = readPackageVersion(repositoryRoot);
 
   test('natural-discovery prompts do not leak skill names', () {
     for (final evaluationCase in cases.where(
@@ -281,7 +282,7 @@ Future<void> main() async {
         'installed': <Object?>[
           <String, Object?>{
             'pluginId': 'flutter-monaco@flutter-monaco',
-            'version': '4.0.0',
+            'version': currentVersion,
             'installed': true,
             'enabled': true,
           },
@@ -306,7 +307,7 @@ Future<void> main() async {
         <Object?>[
           <String, Object?>{
             'id': 'flutter-monaco@flutter-monaco-plugins',
-            'version': '4.0.0',
+            'version': currentVersion,
             'enabled': true,
             'installPath': repositoryRoot.path,
           },
@@ -401,7 +402,7 @@ Future<void> main() async {
     final integrationPubspec = File.fromUri(
       integrationFixture.uri.resolve('pubspec.yaml'),
     ).readAsStringSync();
-    expect(integrationPubspec, contains('flutter_monaco: ^4.0.0'));
+    expect(integrationPubspec, contains('flutter_monaco: ^$currentVersion'));
     expect(integrationPubspec, contains('path: vendor/flutter_monaco_current'));
     expect(integrationPubspec, isNot(contains('../')));
     expect(integrationPubspec, isNot(contains('path: /')));
@@ -410,7 +411,7 @@ Future<void> main() async {
         'vendor/flutter_monaco_current/pubspec.yaml',
       ),
     ).readAsStringSync();
-    expect(vendoredPubspec, contains('version: 4.0.0'));
+    expect(vendoredPubspec, contains('version: $currentVersion'));
     expect(
       File.fromUri(
         integrationFixture.uri.resolve(

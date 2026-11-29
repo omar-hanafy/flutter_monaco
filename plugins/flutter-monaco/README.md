@@ -123,8 +123,8 @@ public-directory submission.
 - Consumer skills target `flutter_monaco` 3.x and 4.x and inspect the resolved package
   APIs before proposing code. The migration skill covers 2.x to 3.x or 4.x; the 3.x to
   4.0 upgrade changes no editor API and is covered by the package README.
-- Both plugin manifests use version `4.0.0`, matching the package release that ships
-  this support. Both marketplace entries carry the same version.
+- Both plugin manifests and both marketplace entries use the version declared in
+  the package's `pubspec.yaml`.
 - The manifests and commands were validated with Claude Code 2.1.215 and Codex CLI
   0.144.6. The shared SKILL.md frontmatter deliberately uses the fields accepted by
   both clients.

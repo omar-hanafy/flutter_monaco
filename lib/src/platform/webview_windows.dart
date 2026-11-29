@@ -2,9 +2,8 @@ part of 'webview_native.dart';
 
 /// WebView implementation for Windows using Microsoft Edge WebView2.
 ///
-/// This controller wraps the `webview_flutter_windows` package to provide Monaco editor
-/// hosting on Windows. It requires the WebView2 runtime, which is pre-installed
-/// on Windows 11 and available as a separate download for Windows 10.
+/// The editor uses `webview_flutter_windows` to render through Direct3D 11
+/// and Windows Graphics Capture. The WebView2 Runtime must be installed.
 ///
 /// ### JavaScript Communication
 ///
@@ -22,8 +21,9 @@ part of 'webview_native.dart';
 ///
 /// ### Initialization
 ///
-/// The first call to [initialize] may take longer if WebView2 needs to
-/// install its runtime. Subsequent initializations are fast.
+/// [initialize] propagates the [PlatformException] reported by the Windows
+/// plugin during startup. A missing WebView2 Runtime is one cause of
+/// `environment_creation_failed`.
 ///
 /// ### Page hosting
 ///

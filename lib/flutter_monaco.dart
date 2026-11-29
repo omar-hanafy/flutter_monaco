@@ -43,9 +43,10 @@
 /// ## Platform Support
 ///
 /// - ✅ Android (7.0+, API 24)
-/// - ✅ iOS (13.0+)
-/// - ✅ macOS (10.15+)
-/// - ✅ Windows (10 version 1809+)
+/// - ✅ iOS (15.0+)
+/// - ✅ macOS (12.0+)
+/// - ✅ Windows (10 version 1809+ with WebView2 Runtime, Direct3D 11, and
+///   Windows Graphics Capture)
 /// - ✅ Web (supported)
 /// - ❌ Linux (not supported)
 ///
