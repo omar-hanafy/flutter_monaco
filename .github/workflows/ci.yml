@@ -16,31 +16,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: 3.47.7
       - name: Version channel check
-        if: github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'dev')
+        env:
+          RELEASE_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
-          if git diff --name-only "origin/${{ github.base_ref }}"...HEAD | grep -q '^pubspec.yaml$'; then
-            version=$(awk '/^version:/ {print $2}' pubspec.yaml)
-            if [ "${{ github.base_ref }}" = "main" ]; then
-              if echo "$version" | grep -q '-'; then
-                echo "Main requires a stable version (no pre-release suffix)."
-                exit 1
-              fi
-            else
-              if ! echo "$version" | grep -q '-'; then
-                echo "Dev requires a pre-release version suffix (e.g. -dev.1)."
-                exit 1
-              fi
-            fi
-          else
-            echo "pubspec.yaml not changed; skipping version channel check."
+          version=$(awk '/^version:/ { print $2; exit }' pubspec.yaml)
+          if [[ -z "$version" ]]; then
+            echo "Missing package version."
+            exit 1
           fi
+          case "$RELEASE_BRANCH:$version" in
+            main:*-*) echo "Main requires a stable version."; exit 1 ;;
+            dev:*-*) ;;
+            dev:*) echo "Dev requires a prerelease version."; exit 1 ;;
+          esac
       - name: Install dependencies
         run: dart pub get
       - name: Test release tag retry logic
@@ -72,6 +67,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -91,6 +88,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -110,6 +109,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Node.js
         # Pin an LTS line so the job does not follow the runner image's
         # preinstalled Node across image upgrades.
@@ -131,6 +132,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -145,12 +148,61 @@ jobs:
       - name: Boot Monaco in headless Chrome
         run: node --test tool/browser_tests/*_test.mjs
 
+  windows-editor:
+    name: Monaco with a second Windows WebView2 plugin
+    # flutter_inappwebview_windows 0.6.0 uses Visual Studio 2022 coroutine headers.
+    runs-on: windows-2022
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: example
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.7
+      - name: Register a peer that creates the UI thread's dispatcher queue
+        run: flutter pub add flutter_inappwebview_windows@0.6.0
+      - name: Resolve the lowest Windows backend allowed by flutter_monaco
+        run: flutter pub downgrade webview_flutter_windows
+      - name: Install the peer's native build dependencies
+        shell: pwsh
+        run: |
+          # MSBuild imports these targets before the peer's pre-build commands run.
+          $packages = @{
+            'Microsoft.Web.WebView2' = '1.0.2792.45'
+            'Microsoft.Windows.ImplementationLibrary' = '1.0.231216.1'
+            'nlohmann.json' = '3.11.2'
+          }
+          foreach ($id in $packages.Keys) {
+            nuget install $id -Version $packages[$id] -ExcludeVersion -OutputDirectory build/windows/x64/packages -NonInteractive
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Open and edit Monaco documents in WebView2
+        run: >-
+          flutter test --no-pub -d windows integration_test/editor_features_test.dart
+          --plain-name "multi-document workflow round-trips a real bridge" --reporter expanded
+      - name: Verify both plugins were registered in the tested app
+        shell: pwsh
+        run: |
+          $registrant = Get-Content windows/flutter/generated_plugin_registrant.cc -Raw
+          foreach ($entry in 'FlutterInappwebviewWindowsPluginCApiRegisterWithRegistrar(', 'WebviewWindowsPluginRegisterWithRegistrar(') {
+            if (!$registrant.Contains($entry)) { throw "Missing native registration for $entry" }
+          }
+
   pana:
     name: Pana
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:

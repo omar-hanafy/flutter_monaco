@@ -3,6 +3,14 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1] - 2026-11-29
+
+### Fixed
+- Windows editors can start when another plugin, including `flutter_inappwebview_windows`, has already created the UI thread's dispatcher queue. The minimum `webview_flutter_windows` version is now 1.3.2, which also builds against its own WebView2 and WIL SDKs when plugins require different versions. After upgrading `flutter_monaco`, rebuild the Windows app.
+
+### Documentation
+- The platform guide explains how to diagnose Windows startup failures and how to build for Flutter 3.50 Web with Monaco's bundled asset names.
+
 ## [4.0.0] - 2026-10-11
 
 Flutter 3.47 moved Material out of the SDK into the `material_ui` package, and flutter_monaco follows it; that type move is the only source-breaking change. The release also upgrades the bundled engine to Monaco 0.57.0, makes Monaco's background workers run on Windows (#43), and fixes a set of bridge, lifecycle, and LSP defects found in a full audit. The README's "Migrating from 3.x to 4.0" section has the short upgrade path.

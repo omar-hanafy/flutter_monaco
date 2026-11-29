@@ -65,7 +65,7 @@ class ShowcaseMetadata {
 
   static const fallback = ShowcaseMetadata(
     packageName: _packageName,
-    version: '4.0.0',
+    version: '4.0.1',
     description:
         "Integrate Monaco Editor (VS Code's editor) in Flutter apps with "
         'syntax highlighting, themes, IntelliSense, and a full Dart API.',

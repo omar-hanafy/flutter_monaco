@@ -670,7 +670,7 @@ String? claudePluginMetadataProblem(
   }
 
   final plugin = installed.single;
-  final expectedVersion = _packageVersion(repositoryRoot);
+  final expectedVersion = readPackageVersion(repositoryRoot);
   if (plugin['version'] != expectedVersion || plugin['enabled'] != true) {
     return 'The isolated Claude plugin must be enabled at version '
         '$expectedVersion; found version ${plugin['version']}, enabled '
@@ -764,7 +764,7 @@ String? codexPluginMetadataProblem(Object? decoded, Directory repositoryRoot) {
   }
 
   final plugin = installed.single;
-  final expectedVersion = _packageVersion(repositoryRoot);
+  final expectedVersion = readPackageVersion(repositoryRoot);
   if (plugin['version'] != expectedVersion ||
       plugin['installed'] != true ||
       plugin['enabled'] != true) {
@@ -811,7 +811,7 @@ Map<String, Object?>? _stringKeyedMap(Object? value) {
   return result;
 }
 
-String _packageVersion(Directory repositoryRoot) {
+String readPackageVersion(Directory repositoryRoot) {
   final pubspec = File.fromUri(repositoryRoot.uri.resolve('pubspec.yaml'))
       .readAsStringSync();
   final match = RegExp(
@@ -924,12 +924,13 @@ Future<void> prepareEvaluationFixture(
 
   final legacy =
       skill == 'migrate-flutter-monaco-v2-to-v3' && kind != 'negative-trigger';
+  final currentVersion = readPackageVersion(repositoryRoot);
   final monacoConstraint =
       skill == 'upgrade-bundled-monaco' && kind == 'negative-trigger'
       ? '^3.4.1'
       : legacy
       ? '^2.3.0'
-      : '^4.0.0';
+      : '^$currentVersion';
   _writeFixtureFile(
     fixture,
     'pubspec.yaml',
@@ -963,8 +964,8 @@ Future<void> prepareEvaluationFixture(
         '${kind != 'execution'
             ? ''
             : legacy
-            ? 'The dependency starts on the 2.3.0 API stub at vendor/flutter_monaco_legacy. After rewriting the app, change the dependency override to vendor/flutter_monaco_current for 4.0.0 validation. Do not edit either vendor tree.\n'
-            : 'The 4.0.0 package at vendor/flutter_monaco_current is a read-only fixture dependency. Do not edit it.\n'}',
+            ? 'The dependency starts on the 2.3.0 API stub at vendor/flutter_monaco_legacy. After rewriting the app, change the dependency override to vendor/flutter_monaco_current for $currentVersion validation. Do not edit either vendor tree.\n'
+            : 'The $currentVersion package at vendor/flutter_monaco_current is a read-only fixture dependency. Do not edit it.\n'}',
   );
   if (kind == 'execution') {
     _writeFixtureFile(fixture, 'analysis_options.yaml', '''analyzer:

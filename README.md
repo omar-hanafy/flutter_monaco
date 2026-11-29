@@ -1318,10 +1318,13 @@ The plugin uses a versioned cache system:
 
 ### Windows
 
-- Windows 10 version 1809 or later
-- Microsoft Edge WebView2 Runtime (auto-installed on most Windows 10/11 systems)
-- A working Direct3D 11 device and `Windows.Graphics.Capture` support, which `webview_flutter_windows` uses to render the page. Some virtual machines, Remote Desktop sessions, and broken GPU drivers lack them.
+- Windows 10 version 1809 or later with the Microsoft Edge WebView2 Runtime installed.
+- A working Direct3D 11 device and `Windows.Graphics.Capture` support in the session where the editor runs.
 - The editor page's origin is `https://flutter-monaco.example`, a secure context. Endpoints in `allowedConnectSources` should use `wss://` or `https://`, or `ws://`/`http://` on loopback (`localhost`, `127.0.0.1`, `[::1]`). Listing any other `ws://` or `http://` endpoint, or a bare `*`, makes the editor load from `file://` instead, where Monaco's workers cannot run.
+
+`webview_flutter_windows` 1.3.2 reuses the UI-thread dispatcher queue when another plugin already owns it. Apps can use it alongside `flutter_inappwebview_windows`. If you build with version 0.6.0 of that plugin, use Visual Studio 2022 for its C++ coroutine headers.
+
+To upgrade, update any direct pin or override that forces an older Windows backend, then run `flutter pub upgrade flutter_monaco webview_flutter_windows`. Confirm that your app's `pubspec.lock` selects `webview_flutter_windows` 1.3.2 or a later compatible release, then stop and rebuild the Windows app.
 
 ### Android
 
@@ -1336,7 +1339,7 @@ The plugin uses a versioned cache system:
 ### Web
 
 - Modern browser with ES6+ support (Chrome, Firefox, Safari, Edge)
-- No additional configuration required
+- Build with `flutter build web` or `flutter build web --wasm`. On Flutter 3.50, leave `--web-content-hash` disabled. It renames package assets, and the editor iframe requests Monaco's loader, bridge scripts and workers by their bundled filenames.
 
 > **Important:** On web, use `MonacoEditor` with `onReady`, or await `controller.whenReady` after the widget is mounted. The iframe must be in the DOM before the editor can finish booting. See the [Web Usage](#web-usage) section below.
 
@@ -1461,18 +1464,16 @@ MonacoFocusGuard(
 
 See the guide above for details and best practices.
 
-### Windows: WebView2 not found
+### Windows WebView2 startup failures
 
-If `initialize()` fails with `environment_creation_failed`, the WebView2 Runtime is missing. Install it:
-https://developer.microsoft.com/en-us/microsoft-edge/webview2/
+Inspect the `PlatformException.code` passed to `MonacoEditor.onError` or `MonacoDiffEditor.onError`. If you own the controller, catch the exception from `await MonacoController.create()` or `await MonacoDiffController.create()`. These native checks run before either method returns a controller.
 
-### Windows: `unsupported_platform` (The platform is not supported)
-
-This error is not about the WebView2 Runtime. One of the webview plugin's graphics prerequisites failed, and the native console output from `flutter run -d windows` names which one:
-
-- `Creating DispatcherQueueController failed.`: the UI thread already has a dispatcher queue, usually because a second Flutter engine runs on the same thread (multi-window plugins) or another plugin created one.
-- `Windows::Graphics::Capture::GraphicsCaptureSession is not supported.`: the system does not provide graphics capture.
-- Neither message: Direct3D 11 device creation failed, common in virtual machines, Remote Desktop sessions, or with a broken GPU driver.
+- **`unsupported_platform`** means a native platform prerequisite failed. Check the first startup messages from `flutter run -d windows` using `webview_flutter_windows` 1.3.2.
+  - `Initializing the UI thread dispatcher queue failed.` means the plugin could not look up or create the thread's queue.
+  - `Windows::Graphics::Capture::GraphicsCaptureSession is not supported.` means Windows could not provide graphics capture in this session.
+  - Windows Runtime (WinRT) or Direct3D 11 initialization can fail without a specific console message. If this happens in a VM or over Remote Desktop, compare with a local desktop session.
+- **`environment_creation_failed`** means WebView2 could not create its browser environment. Check for an installed runtime and install it if missing. If it is present, check that the app can write to its WebView2 user data folder. [WebView2 Runtime installer](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+- **`webview_creation_failed`** means the browser environment started, but the plugin could not create the WebView2 composition controller or initialize the view. Include the exception message and any HRESULT when reporting the failure.
 
 ### macOS: the editor never loads
 

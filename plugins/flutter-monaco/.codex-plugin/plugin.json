@@ -1,6 +1,6 @@
 {
   "name": "flutter-monaco",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Package-specific skills for integrating, diagnosing, migrating, and maintaining flutter_monaco.",
   "author": {
     "name": "Omar Hanafy",
