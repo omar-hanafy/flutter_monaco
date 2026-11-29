@@ -52,12 +52,25 @@ jobs:
           fi
           echo "tag=${package}-v${version}" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - name: Read this version's release notes
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          awk -v heading="[$RELEASE_VERSION]" '
+            /^## / { if (selected) exit; selected = ($2 == heading); next }
+            selected { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"; then
+            echo "Missing changelog entry for $RELEASE_VERSION."
+            exit 1
+          fi
       - name: Check release tag
         id: tag_state
         if: steps.changes.outputs.changed == 'true'
-        run: >-
-          bash .github/scripts/check-release-tag.sh
-          "${{ steps.tag.outputs.tag }}" "$GITHUB_SHA" "$GITHUB_OUTPUT"
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: bash .github/scripts/check-release-tag.sh "$RELEASE_TAG" "$GITHUB_SHA" "$GITHUB_OUTPUT"
       - name: Create release tag
         if: >-
           steps.changes.outputs.changed == 'true' &&
@@ -77,5 +90,5 @@ jobs:
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md
           prerelease: ${{ contains(steps.tag.outputs.version, '-') || github.ref_name == 'dev' }}
