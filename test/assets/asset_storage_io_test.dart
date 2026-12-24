@@ -20,12 +20,21 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 const _base = 'pkg/monaco';
 const _version = '9.9.9';
 
+const _noSpace = FileSystemException(
+  'writeFrom failed',
+  'file.js',
+  OSError('No space left on device', 28),
+);
+
 /// An asset bundle whose content is chosen per test and whose [load] can be
 /// held at one key, to observe the cache while an extraction is mid-copy.
 class _GatedSource implements MonacoAssetSource {
-  _GatedSource(this.files);
+  _GatedSource(this.files, {this.failures = const {}});
 
   final Map<String, String> files;
+
+  /// What [load] throws instead of returning the content of a file.
+  final Map<String, Exception> failures;
   String? gatedKey;
   final Completer<void> reached = Completer<void>();
   final Completer<void> release = Completer<void>();
@@ -40,9 +49,9 @@ class _GatedSource implements MonacoAssetSource {
       reached.complete();
       await release.future;
     }
-    return Uint8List.fromList(
-      utf8.encode(files[key.substring(_base.length + 1)]!),
-    );
+    final path = key.substring(_base.length + 1);
+    if (failures[path] case final failure?) throw failure;
+    return Uint8List.fromList(utf8.encode(files[path]!));
   }
 }
 
@@ -151,6 +160,52 @@ void main() {
       expect(read('min/vs/loader.js'), 'loader fast');
       expect(read('min/vs/editor.js'), 'editor fast');
       expect(cacheEntries(), ['monaco-$_version']);
+    });
+
+    test('names the files that could not be copied and why', () async {
+      const noAccess = FileSystemException(
+        'Cannot open file',
+        'editor.js',
+        OSError('Permission denied', 13),
+      );
+      final source = _GatedSource(
+        _bundle('new'),
+        failures: {'min/vs/editor.js': noAccess, 'bridge/core.js': _noSpace},
+      );
+      await expectLater(
+        extract(source),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            '[MonacoAssets] Copy incomplete (1/3). Failures: 2. '
+                '$_base/min/vs/editor.js: $noAccess; '
+                '$_base/bridge/core.js: $_noSpace',
+          ),
+        ),
+      );
+    });
+
+    test('stays short when many files could not be copied', () async {
+      final files = {for (var i = 1; i <= 40; i++) 'min/vs/$i.js': ''};
+      final source = _GatedSource(
+        files,
+        failures: {for (final file in files.keys) file: _noSpace},
+      );
+      await expectLater(
+        extract(source),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            '[MonacoAssets] Copy incomplete (0/40). Failures: 40. '
+                '$_base/min/vs/1.js: $_noSpace; '
+                '$_base/min/vs/2.js: $_noSpace; '
+                '$_base/min/vs/3.js: $_noSpace; '
+                'and 37 more',
+          ),
+        ),
+      );
     });
 
     test('removes trees abandoned by an earlier crash', () async {

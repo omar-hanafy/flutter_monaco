@@ -404,9 +404,15 @@ Future<void> _extractAllAssets({
     );
 
     if (copiedCount != monacoAssets.length || failures.isNotEmpty) {
+      // A full disk can fail every file that is left: name the first few.
+      const named = 3;
+      final summary = [
+        ...failures.take(named),
+        if (failures.length > named) 'and ${failures.length - named} more',
+      ].join('; ');
       throw StateError(
         '[MonacoAssets] Copy incomplete ($copiedCount/${monacoAssets.length}). '
-        'Failures: ${failures.length}',
+        'Failures: ${failures.length}. $summary',
       );
     }
 

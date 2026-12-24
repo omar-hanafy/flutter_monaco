@@ -1503,7 +1503,7 @@ These features run in Monaco's background workers. If they are missing:
 
 If Monaco assets fail to load:
 
-1. Check the console for `Preparing the editor files failed:`. That line and the ones before it name the folder or the files.
+1. Check the error your app received, or the console for `Preparing the editor files failed:`. It gives the reason and names the folder or the first few files. The console lines before it name every file.
 2. Try clearing the cache: `await MonacoAssets.clearCache()`
 3. Ensure your app has file system permissions
 
