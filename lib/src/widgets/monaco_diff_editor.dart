@@ -103,7 +103,8 @@ class MonacoDiffEditor extends StatefulWidget {
   final ValueChanged<MonacoDiffController>? onReady;
 
   /// Callback invoked when a background diff operation fails. When `null`,
-  /// failures go to [FlutterError.reportError].
+  /// failures go to [FlutterError.reportError]. Boot failures render
+  /// [errorBuilder] and are also routed through this callback.
   final void Function(Object error, StackTrace stackTrace)? onError;
 
   /// Builder for the widget displayed while the diff editor initializes.
@@ -253,6 +254,9 @@ class _MonacoDiffEditorState extends State<MonacoDiffEditor> {
       _stack = null;
     });
 
+    // The controller logs a failed boot. What fails after it is logged here,
+    // unless the app disposed the controller.
+    var booted = false;
     try {
       final ownsController = widget.controller == null;
       _ownsController = ownsController;
@@ -298,6 +302,7 @@ class _MonacoDiffEditorState extends State<MonacoDiffEditor> {
       _ownsController = ownsController;
 
       await _controller!.whenReady;
+      booted = true;
       if (!_isBootstrapCurrent(bootstrapToken)) {
         return;
       }
@@ -359,14 +364,18 @@ class _MonacoDiffEditorState extends State<MonacoDiffEditor> {
       // Content props may have changed while the boot was in flight;
       // re-apply the delta now that didUpdateWidget can no longer see it.
       _syncTexts();
-      _invokeOnReady();
+      _callApp('onReady', () => widget.onReady?.call(_controller!));
     } catch (e, st) {
       if (!_isBootstrapCurrent(bootstrapToken)) return;
+      if (booted && e is! MonacoDisposedError) {
+        debugPrint('[MonacoDiffEditor] Starting the diff editor failed: $e');
+      }
       // Boot failures render the error surface; onError is informed when
       // set, but there is no FlutterError fallback - the failure is
-      // already visible. An owned controller is disposed here (matching
-      // MonacoEditor) instead of leaking its WebView until retry/dispose.
-      widget.onError?.call(e, st);
+      // already visible and in the console. An owned controller is disposed
+      // here (matching MonacoEditor) instead of leaking its WebView until
+      // retry/dispose.
+      _callApp('onError', () => widget.onError?.call(e, st));
       _teardown(disposeOldController: _ownsController);
       setState(() {
         _connectionState = _DiffConnectionState.error;
@@ -376,20 +385,19 @@ class _MonacoDiffEditorState extends State<MonacoDiffEditor> {
     }
   }
 
-  /// An application onReady exception is not an editor boot failure: report
-  /// it through FlutterError and leave the healthy diff editor alone.
-  void _invokeOnReady() {
-    final callback = widget.onReady;
-    if (callback == null) return;
+  /// Runs an application callback during the boot. An exception in it is the
+  /// app's own error, not a boot failure: it goes to FlutterError and leaves
+  /// a healthy editor, or the error surface with its Retry button, alone.
+  void _callApp(String name, VoidCallback callback) {
     try {
-      callback(_controller!);
+      callback();
     } catch (error, stackTrace) {
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
           stack: stackTrace,
           library: 'flutter_monaco',
-          context: ErrorDescription('while calling MonacoDiffEditor.onReady'),
+          context: ErrorDescription('while calling MonacoDiffEditor.$name'),
         ),
       );
     }

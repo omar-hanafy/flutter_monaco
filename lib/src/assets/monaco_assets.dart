@@ -145,6 +145,7 @@ class MonacoAssets {
     } catch (e, st) {
       // A clearCache may already have replaced this completer.
       if (identical(_initCompleter, completer)) _initCompleter = null;
+      debugPrint('[MonacoAssets] Preparing the editor files failed: $e');
       completer.completeError(e, st);
     }
 

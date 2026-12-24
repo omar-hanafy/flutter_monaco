@@ -251,12 +251,15 @@ class MonacoController {
     // Ensure Monaco assets are ready
     await MonacoAssets.ensureReady();
 
-    // Create platform-specific WebView controller
-    final webViewController = PlatformWebViewFactory.createController();
-    final protocol = MonacoProtocol(webView: webViewController);
+    PlatformWebViewController? webViewController;
+    MonacoProtocol? protocol;
     MonacoController? controller;
 
     try {
+      // Create platform-specific WebView controller
+      webViewController = PlatformWebViewFactory.createController();
+      protocol = MonacoProtocol(webView: webViewController);
+
       // Initialize WebView.
       await webViewController.initialize();
       await webViewController.enableJavaScript();
@@ -274,13 +277,14 @@ class MonacoController {
         readyTimeout: readyTimeout,
       );
       return controller;
-    } catch (_) {
+    } catch (error) {
+      debugPrint('[MonacoController] Starting the editor failed: $error');
       // Clean up resources on failure
       if (controller != null) {
         controller.dispose();
       } else {
-        protocol.dispose();
-        webViewController.dispose();
+        protocol?.dispose();
+        webViewController?.dispose();
       }
       rethrow;
     }
@@ -356,6 +360,7 @@ class MonacoController {
         }
       } catch (e, st) {
         if (!_onReady.isCompleted) {
+          debugPrint('[MonacoController] Starting the editor failed: $e');
           _onReady.completeError(e, st);
         }
       }

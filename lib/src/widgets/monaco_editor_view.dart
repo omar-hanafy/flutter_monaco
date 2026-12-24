@@ -424,6 +424,9 @@ class _MonacoEditorState extends State<MonacoEditor> {
       _stack = null;
     });
 
+    // The controller logs a failed boot. What fails after it is logged here,
+    // unless the app disposed the controller.
+    var booted = false;
     try {
       final ownsController = widget.controller == null;
       _ownsController = ownsController;
@@ -466,6 +469,7 @@ class _MonacoEditorState extends State<MonacoEditor> {
 
       // Wait for the underlying web view to be ready.
       await _controller!.whenReady;
+      booted = true;
       if (!_isBootstrapCurrent(bootstrapToken)) {
         return;
       }
@@ -537,11 +541,14 @@ class _MonacoEditorState extends State<MonacoEditor> {
 
       if (_isBootstrapCurrent(bootstrapToken)) {
         setState(() => _connectionState = _ConnectionState.ready);
-        _invokeOnReady();
+        _callApp('onReady', () => widget.onReady?.call(_controller!));
       }
     } catch (e, st) {
       if (!_isBootstrapCurrent(bootstrapToken)) return;
-      widget.onError?.call(e, st);
+      if (booted && e is! MonacoDisposedError) {
+        debugPrint('[MonacoEditor] Starting the editor failed: $e');
+      }
+      _callApp('onError', () => widget.onError?.call(e, st));
       _teardown(disposeOldController: _ownsController);
       setState(() {
         _connectionState = _ConnectionState.error;
@@ -551,22 +558,19 @@ class _MonacoEditorState extends State<MonacoEditor> {
     }
   }
 
-  /// An application onReady exception is not an editor boot failure: report
-  /// it through FlutterError and leave the healthy editor alone instead of
-  /// letting it trip the bootstrap catch (which would dispose an owned
-  /// controller and render the error surface).
-  void _invokeOnReady() {
-    final callback = widget.onReady;
-    if (callback == null) return;
+  /// Runs an application callback during the boot. An exception in it is the
+  /// app's own error, not a boot failure: it goes to FlutterError and leaves
+  /// a healthy editor, or the error surface with its Retry button, alone.
+  void _callApp(String name, VoidCallback callback) {
     try {
-      callback(_controller!);
+      callback();
     } catch (error, stackTrace) {
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
           stack: stackTrace,
           library: 'flutter_monaco',
-          context: ErrorDescription('while calling MonacoEditor.onReady'),
+          context: ErrorDescription('while calling MonacoEditor.$name'),
         ),
       );
     }

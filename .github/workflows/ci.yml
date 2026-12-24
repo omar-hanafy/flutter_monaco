@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.47.7
@@ -64,7 +64,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.47.7
@@ -85,7 +85,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: beta
       - name: Install dependencies
@@ -129,7 +129,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.47.7
@@ -156,7 +156,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.47.7
@@ -164,6 +164,17 @@ jobs:
         run: flutter pub add flutter_inappwebview_windows@0.6.0
       - name: Resolve the lowest Windows backend allowed by flutter_monaco
         run: flutter pub downgrade webview_flutter_windows
+      - name: Link the native code of the lowest backend
+        shell: pwsh
+        run: |
+          # `flutter pub downgrade` changes the lock file only. A plugin's native
+          # code stays linked to the version from before until `pub get` runs.
+          flutter pub get
+          $lowest = (Select-String 'webview_flutter_windows: \^(\S+)' ../pubspec.yaml).Matches[0].Groups[1].Value
+          $linked = (Get-Item windows/flutter/ephemeral/.plugin_symlinks/webview_flutter_windows).Target
+          if ((Split-Path $linked -Leaf) -ne "webview_flutter_windows-$lowest") {
+            throw "Expected version $lowest, but the app is linked to $linked"
+          }
       - name: Install the peer's native build dependencies
         shell: pwsh
         run: |
@@ -181,12 +192,17 @@ jobs:
         run: >-
           flutter test --no-pub -d windows integration_test/editor_features_test.dart
           --plain-name "multi-document workflow round-trips a real bridge" --reporter expanded
-      - name: Verify both plugins were registered in the tested app
+      - name: Fail to start without a WebView2 runtime, then recover with Retry
+        run: >-
+          flutter test --no-pub -d windows integration_test/windows_startup_test.dart
+          --reporter expanded
+      - name: Verify the tested app contains both plugins
         shell: pwsh
         run: |
-          $registrant = Get-Content windows/flutter/generated_plugin_registrant.cc -Raw
-          foreach ($entry in 'FlutterInappwebviewWindowsPluginCApiRegisterWithRegistrar(', 'WebviewWindowsPluginRegisterWithRegistrar(') {
-            if (!$registrant.Contains($entry)) { throw "Missing native registration for $entry" }
+          # Package names, because a plugin may rename its native functions.
+          $plugins = (Get-Content windows/flutter/generated_plugins.cmake).Trim()
+          foreach ($package in 'flutter_inappwebview_windows', 'webview_flutter_windows') {
+            if ($plugins -notcontains $package) { throw "The tested app does not contain $package" }
           }
 
   pana:
@@ -198,7 +214,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.47.7
