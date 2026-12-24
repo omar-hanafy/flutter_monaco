@@ -235,6 +235,26 @@ void main() {
         // flutter_test checks this before tearDown runs.
         debugPrint = originalPrint;
       });
+
+      testWidgets('offers Retry when the app onError throws', (tester) async {
+        starts.addAll([refused, null]);
+        var ready = 0;
+        await show(
+          tester,
+          editor(
+            onError: (_, _) => throw StateError('app bug in onError'),
+            onReady: () => ready++,
+          ),
+        );
+        await pumpUntil(tester, () => retry.evaluate().isNotEmpty);
+        expect(retry, findsOneWidget);
+        expect(tester.takeException(), isStateError);
+
+        await tester.tap(retry);
+        await pumpUntil(tester, () => ready > 0);
+        expect(ready, 1);
+        debugPrint = originalPrint;
+      });
     });
   }
 
