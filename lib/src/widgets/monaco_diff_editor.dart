@@ -254,6 +254,9 @@ class _MonacoDiffEditorState extends State<MonacoDiffEditor> {
       _stack = null;
     });
 
+    // The controller logs a failed boot. What fails after it is logged here,
+    // unless the app disposed the controller.
+    var booted = false;
     try {
       final ownsController = widget.controller == null;
       _ownsController = ownsController;
@@ -299,6 +302,7 @@ class _MonacoDiffEditorState extends State<MonacoDiffEditor> {
       _ownsController = ownsController;
 
       await _controller!.whenReady;
+      booted = true;
       if (!_isBootstrapCurrent(bootstrapToken)) {
         return;
       }
@@ -363,6 +367,9 @@ class _MonacoDiffEditorState extends State<MonacoDiffEditor> {
       _callApp('onReady', () => widget.onReady?.call(_controller!));
     } catch (e, st) {
       if (!_isBootstrapCurrent(bootstrapToken)) return;
+      if (booted && e is! MonacoDisposedError) {
+        debugPrint('[MonacoDiffEditor] Starting the diff editor failed: $e');
+      }
       // Boot failures render the error surface; onError is informed when
       // set, but there is no FlutterError fallback - the failure is
       // already visible and in the console. An owned controller is disposed

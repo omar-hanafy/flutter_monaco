@@ -258,6 +258,60 @@ void main() {
     });
   }
 
+  for (final (name, open)
+      in <(String, Future<(Widget, VoidCallback)> Function())>[
+        (
+          'MonacoEditor',
+          () async {
+            final controller = await MonacoController.create();
+            await controller.whenReady;
+            return (MonacoEditor(controller: controller), controller.dispose);
+          },
+        ),
+        (
+          'MonacoDiffEditor',
+          () async {
+            final controller = await MonacoDiffController.create();
+            await controller.whenReady;
+            return (
+              MonacoDiffEditor(controller: controller),
+              controller.dispose,
+            );
+          },
+        ),
+      ]) {
+    group('$name with a controller of the app', () {
+      late FakePlatformWebViewController webview;
+
+      setUp(() {
+        webview = FakePlatformWebViewController();
+        PlatformWebViewFactory.debugCreateOverride = () => webview;
+      });
+
+      testWidgets('logs a start that fails after the boot', (tester) async {
+        final (editor, dispose) = await open();
+        webview.injectCommandFailure('updateOptions', message: 'page is gone');
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: editor)));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('page is gone'), findsOneWidget);
+        expect(reasons(), [contains('page is gone')]);
+        dispose();
+        debugPrint = originalPrint;
+      });
+
+      testWidgets('does not log that the app disposes it', (tester) async {
+        final (editor, dispose) = await open();
+        webview.autoRespond = false;
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: editor)));
+        dispose();
+        await tester.pumpAndSettle();
+        expect(find.textContaining('MonacoDisposedError'), findsOneWidget);
+        expect(reasons(), isEmpty);
+        debugPrint = originalPrint;
+      });
+    });
+  }
+
   test('a boot failure nobody awaits is logged once', () async {
     PlatformWebViewFactory.debugCreateOverride = () =>
         FakePlatformWebViewController()..emitPageReadyOnLoad = false;

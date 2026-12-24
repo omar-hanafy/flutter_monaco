@@ -424,6 +424,9 @@ class _MonacoEditorState extends State<MonacoEditor> {
       _stack = null;
     });
 
+    // The controller logs a failed boot. What fails after it is logged here,
+    // unless the app disposed the controller.
+    var booted = false;
     try {
       final ownsController = widget.controller == null;
       _ownsController = ownsController;
@@ -466,6 +469,7 @@ class _MonacoEditorState extends State<MonacoEditor> {
 
       // Wait for the underlying web view to be ready.
       await _controller!.whenReady;
+      booted = true;
       if (!_isBootstrapCurrent(bootstrapToken)) {
         return;
       }
@@ -541,6 +545,9 @@ class _MonacoEditorState extends State<MonacoEditor> {
       }
     } catch (e, st) {
       if (!_isBootstrapCurrent(bootstrapToken)) return;
+      if (booted && e is! MonacoDisposedError) {
+        debugPrint('[MonacoEditor] Starting the editor failed: $e');
+      }
       _callApp('onError', () => widget.onError?.call(e, st));
       _teardown(disposeOldController: _ownsController);
       setState(() {
