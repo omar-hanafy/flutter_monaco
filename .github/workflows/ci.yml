@@ -181,12 +181,13 @@ jobs:
         run: >-
           flutter test --no-pub -d windows integration_test/editor_features_test.dart
           --plain-name "multi-document workflow round-trips a real bridge" --reporter expanded
-      - name: Verify both plugins were registered in the tested app
+      - name: Verify the tested app contains both plugins
         shell: pwsh
         run: |
-          $registrant = Get-Content windows/flutter/generated_plugin_registrant.cc -Raw
-          foreach ($entry in 'FlutterInappwebviewWindowsPluginCApiRegisterWithRegistrar(', 'WebviewWindowsPluginRegisterWithRegistrar(') {
-            if (!$registrant.Contains($entry)) { throw "Missing native registration for $entry" }
+          # Package names, because a plugin may rename its native functions.
+          $plugins = (Get-Content windows/flutter/generated_plugins.cmake).Trim()
+          foreach ($package in 'flutter_inappwebview_windows', 'webview_flutter_windows') {
+            if ($plugins -notcontains $package) { throw "The tested app does not contain $package" }
           }
 
   pana:
