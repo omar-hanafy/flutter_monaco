@@ -4,6 +4,7 @@
 
 | Symptom | Evidence | Likely boundary |
 | --- | --- | --- |
+| Error surface instead of the editor, or `create()` or `whenReady` fails | the original exception; console line `Starting the editor failed:`, `Starting the diff editor failed:`, or `Preparing the editor files failed:`; on Windows also the `PlatformException` code and the resolved `webview_flutter_windows` version | native WebView could not start, page boot failed, or the editor files could not be prepared |
 | Blank editor before handshake | WebView console, generated page load, `MonacoAssets.assetInfo()` | asset resolution or page script failure |
 | Web readiness error says iframe detached | build lifecycle and painted platform view | controller mounted only after readiness or hidden with `Offstage` |
 | Native extraction repeatedly runs or fails | diagnostics path/version/file count, filesystem error | cache/sentinel/permissions |

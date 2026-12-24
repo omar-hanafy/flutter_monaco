@@ -3,6 +3,15 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- A failed start of the editor or the diff editor now writes its complete error to the console, also when the editor files cannot be prepared. An app that showed only a general message used to lose the reason. What the app receives is unchanged, and a failed start still does not go to `FlutterError`.
+- An `onError` callback that throws no longer leaves `MonacoEditor` or `MonacoDiffEditor` on the loading indicator. The error surface with its Retry button appears, and the callback's own exception goes to `FlutterError.reportError`.
+
+### Documentation
+- The README's troubleshooting section says where to find the reason of a failed start and what to include in a report.
+
 ## [4.0.1] - 2026-11-29
 
 ### Fixed

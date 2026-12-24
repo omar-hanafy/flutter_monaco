@@ -1464,6 +1464,17 @@ MonacoFocusGuard(
 
 See the guide above for details and best practices.
 
+### The editor does not start
+
+A failed start writes its complete error to the console, also when your app handles the error or shows its own `errorBuilder`. Look for one of these lines:
+
+- `Starting the editor failed:` or `Starting the diff editor failed:`
+- `Preparing the editor files failed:`, when Monaco's files cannot be written to disk
+
+Your app gets the same error: in the widget's `onError` and `errorBuilder`, or from `create()` and `whenReady` if you own the controller.
+
+When you report the problem, include the console output from the start of the app and the `flutter_monaco` version in your app's `pubspec.lock`, which can be older than the newest release. On Windows, add the `webview_flutter_windows` version and any other webview plugins in the app.
+
 ### Windows WebView2 startup failures
 
 Inspect the `PlatformException.code` passed to `MonacoEditor.onError` or `MonacoDiffEditor.onError`. If you own the controller, catch the exception from `await MonacoController.create()` or `await MonacoDiffController.create()`. These native checks run before either method returns a controller.
@@ -1492,7 +1503,7 @@ These features run in Monaco's background workers. If they are missing:
 
 If Monaco assets fail to load:
 
-1. Check the console for error messages
+1. Check the console for `Preparing the editor files failed:`. That line and the ones before it name the folder or the files.
 2. Try clearing the cache: `await MonacoAssets.clearCache()`
 3. Ensure your app has file system permissions
 
