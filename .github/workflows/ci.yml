@@ -192,6 +192,10 @@ jobs:
         run: >-
           flutter test --no-pub -d windows integration_test/editor_features_test.dart
           --plain-name "multi-document workflow round-trips a real bridge" --reporter expanded
+      - name: Fail to start without a WebView2 runtime, then recover with Retry
+        run: >-
+          flutter test --no-pub -d windows integration_test/windows_startup_test.dart
+          --reporter expanded
       - name: Verify the tested app contains both plugins
         shell: pwsh
         run: |
