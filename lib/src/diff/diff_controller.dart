@@ -187,11 +187,13 @@ class MonacoDiffController {
   }) async {
     await MonacoAssets.ensureReady();
 
-    final webViewController = PlatformWebViewFactory.createController();
-    final protocol = MonacoProtocol(webView: webViewController);
+    PlatformWebViewController? webViewController;
+    MonacoProtocol? protocol;
     MonacoDiffController? controller;
 
     try {
+      webViewController = PlatformWebViewFactory.createController();
+      protocol = MonacoProtocol(webView: webViewController);
       await webViewController.initialize();
       await webViewController.enableJavaScript();
       await webViewController.addJavaScriptChannel(
@@ -210,12 +212,15 @@ class MonacoDiffController {
         readyTimeout: readyTimeout,
       );
       return controller;
-    } catch (_) {
+    } catch (error) {
+      debugPrint(
+        '[MonacoDiffController] Starting the diff editor failed: $error',
+      );
       if (controller != null) {
         controller.dispose();
       } else {
-        protocol.dispose();
-        webViewController.dispose();
+        protocol?.dispose();
+        webViewController?.dispose();
       }
       rethrow;
     }
@@ -277,6 +282,9 @@ class MonacoDiffController {
         }
       } catch (e, st) {
         if (!_onReady.isCompleted) {
+          debugPrint(
+            '[MonacoDiffController] Starting the diff editor failed: $e',
+          );
           _onReady.completeError(e, st);
         }
       }
