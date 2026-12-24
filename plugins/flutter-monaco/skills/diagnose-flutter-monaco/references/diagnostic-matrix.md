@@ -4,7 +4,8 @@
 
 | Symptom | Evidence | Likely boundary |
 | --- | --- | --- |
-| Error surface instead of the editor, or `create()` or `whenReady` fails | the original exception; console line `Starting the editor failed:`, `Starting the diff editor failed:`, or `Preparing the editor files failed:`; on Windows also the `PlatformException` code and the resolved `webview_flutter_windows` version | native WebView could not start, page boot failed, or the editor files could not be prepared |
+| Error surface instead of the editor, or `create()` or `whenReady` fails | the original exception; console line `Starting the editor failed:`, `Starting the diff editor failed:`, or `Preparing the editor files failed:`; on Windows also the `PlatformException` code, `details['step']`, `details['hresult']`, and the resolved `webview_flutter_windows` version | native WebView could not start, page boot failed, or the editor files could not be prepared |
+| Open Windows editor stops painting | `FlutterError.onError` with code `method_failed` and step `capture` after a resize or move | Windows removed the graphics device, for example in a driver update; only a new controller recovers. If the page is changing at that moment, an error inside Windows (`GraphicsCapture.dll`) can end the app. After a driver update or crash, Flutter's own window usually stays blank too, and only a restart of the app helps ([flutter/flutter#198615](https://github.com/flutter/flutter/issues/198615)) |
 | Blank editor before handshake | WebView console, generated page load, `MonacoAssets.assetInfo()` | asset resolution or page script failure |
 | Web readiness error says iframe detached | build lifecycle and painted platform view | controller mounted only after readiness or hidden with `Offstage` |
 | Native extraction repeatedly runs or fails | diagnostics path/version/file count, filesystem error | cache/sentinel/permissions |

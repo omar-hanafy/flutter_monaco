@@ -15,7 +15,7 @@ body:
         The `flutter_monaco` version in your app's `pubspec.lock`. It can be
         older than the newest one on pub.dev, also when another package brings
         flutter_monaco into your app.
-      placeholder: "4.0.1"
+      placeholder: "4.0.2"
     validations:
       required: true
   - type: input
@@ -52,7 +52,7 @@ body:
       description: >-
         The `webview_flutter_windows` version in your app's `pubspec.lock`, and
         any other webview plugins in the app.
-      placeholder: "webview_flutter_windows 1.3.3, flutter_inappwebview 6.1.5"
+      placeholder: "webview_flutter_windows 1.4.0, flutter_inappwebview 6.1.5"
     validations:
       required: false
   - type: textarea

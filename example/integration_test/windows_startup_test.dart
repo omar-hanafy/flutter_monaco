@@ -67,17 +67,22 @@ void main() {
       ),
     );
 
-    const reason = 'PlatformException(environment_creation_failed';
+    const reason = 'step: environment';
     final shown = find.textContaining(reason);
     await _pumpUntil(tester, () => shown.evaluate().length == 2);
     expect(shown, findsNWidgets(2));
+    const code = 'PlatformException(environment_creation_failed, ';
     expect(
       console.where((line) => line.contains(reason)),
       unorderedMatches([
-        startsWith('[MonacoController] Starting the editor failed: '),
-        startsWith('[MonacoDiffController] Starting the diff editor failed: '),
+        startsWith('[MonacoController] Starting the editor failed: $code'),
+        startsWith(
+          '[MonacoDiffController] Starting the diff editor failed: $code',
+        ),
       ]),
     );
+    // The Windows error, here ERROR_FILE_NOT_FOUND.
+    expect(find.textContaining('hresult: ${0x80070002}'), findsNWidgets(2));
 
     _setRuntimeFolder(null);
     for (final retry in [find.text('Retry').first, find.text('Retry').last]) {

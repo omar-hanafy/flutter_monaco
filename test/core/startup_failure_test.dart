@@ -108,15 +108,20 @@ typedef _Editor = Widget Function({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // What webview_flutter_windows sends on a computer without a usable graphics
+  // driver.
   final refused = PlatformException(
     code: 'unsupported_platform',
-    message: 'Creating the Direct3D 11 device failed (HRESULT: 0x80004005).',
-    details: const {'check': 'direct3d11', 'hresult': '0x80004005'},
+    message:
+        'Creating the Direct3D 11 device failed '
+        '(D3D11CreateDevice: HRESULT 0x887A0004).',
+    details: const {'hresult': 0x887A0004, 'step': 'direct3d11'},
   );
   final namesTheReason = allOf(
     contains('unsupported_platform'),
-    contains('Creating the Direct3D 11 device failed (HRESULT: 0x80004005).'),
-    contains('check: direct3d11'),
+    contains(refused.message!),
+    contains('hresult: 2289696772'),
+    contains('step: direct3d11'),
   );
 
   late PathProviderPlatform originalPaths;
