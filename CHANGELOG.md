@@ -3,13 +3,29 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.0.2] - 2026-12-24
+
+A failed start of the editor now says why it failed, and on Windows many causes of failed starts and crashes are gone. Most of the Windows fixes come from `webview_flutter_windows` 1.4.0, which is now the minimum version. After the upgrade, stop your Windows app and build it again.
 
 ### Fixed
+- **Windows**
+  - After one `unsupported_platform` error, Retry and every new editor failed until the app was restarted. Every start now begins from scratch.
+  - The error of a failed start names the step that failed and the Windows error code, also in `PlatformException.details`. Until now it only said that the platform is not supported, or nothing at all when the WebView2 Runtime was missing. The README shows an example under "Windows WebView2 startup failures".
+  - The app no longer crashes when it closes, or when one of its windows closes, while an editor is open or still starting.
+  - The app no longer crashes when it opens an editor after Windows removed the graphics device, after the window that opened the first editor was closed, or after another plugin shut down the dispatcher queue of the UI thread.
+  - Editors also start on computers without a graphics driver, and with a graphics driver that has no video support.
+  - An open editor that stops painting because Windows removed the graphics device is reported to `FlutterError.onError`. Until now there was no message. If the page is changing at the moment the device is removed, an error inside Windows can still end the app. After an update or a crash of the graphics driver, Flutter's own window usually stays blank as well, and only a restart of the app helps ([flutter/flutter#198615](https://github.com/flutter/flutter/issues/198615)).
+  - `webview_windows` works in the same app. Its webviews used to stay blank next to an editor. The app has to prepare that package before it opens the first editor, as the README explains under "Windows".
+  - Clicking from an editor into the webview of another plugin no longer moves the keyboard back to Flutter.
+  - A closed editor no longer leaves nine system handles behind.
+  - An old copy of the editor files cannot be replaced while one of them is open. The start now waits the full six seconds for that file to be closed, not only three, and the error names the old copy's folder and the reason instead of a temporary folder that no longer exists.
 - A failed start of the editor or the diff editor now writes its complete error to the console, also when the editor files cannot be prepared. An app that showed only a general message used to lose the reason. Apps still receive the error in the same places, and a failed start still does not go to `FlutterError`.
 - An `onError` callback that throws no longer leaves `MonacoEditor` or `MonacoDiffEditor` on the loading indicator. The error surface with its Retry button appears, and the callback's own exception goes to `FlutterError.reportError`.
 - When the editor files cannot be copied, for example because the disk is full, the error now names the first few files and the reason for each, instead of only how many failed.
-- On Windows, an old copy of the editor files cannot be replaced while one of them is open. The start now waits the full six seconds for that file to be closed, not only three, and the error names the old copy's folder and the reason instead of a temporary folder that no longer exists.
+
+### Changed
+- Building a Windows app needs Visual Studio 2022 17.3 or later.
+- Tests of your app that fake the platform channels of `webview_flutter_windows` have to use their new name: `webview_flutter_windows` instead of `io.jns.webview.win`.
 
 ### Documentation
 - The README's troubleshooting section says where to find the reason of a failed start and what to include in a report.

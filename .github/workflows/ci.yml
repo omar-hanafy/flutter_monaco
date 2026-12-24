@@ -175,6 +175,7 @@ jobs:
           if ((Split-Path $linked -Leaf) -ne "webview_flutter_windows-$lowest") {
             throw "Expected version $lowest, but the app is linked to $linked"
           }
+          "The app is linked to $linked"
       - name: Install the peer's native build dependencies
         shell: pwsh
         run: |

@@ -1319,12 +1319,16 @@ The plugin uses a versioned cache system:
 ### Windows
 
 - Windows 10 version 1809 or later with the Microsoft Edge WebView2 Runtime installed.
-- A working Direct3D 11 device and `Windows.Graphics.Capture` support in the session where the editor runs.
+- Direct3D 11 and `Windows.Graphics.Capture` in the session where the editor runs. On a computer without a graphics driver, Windows draws the editor in software.
+- Visual Studio 2022 17.3 or later with the *Desktop development with C++* workload to build the app.
 - The editor page's origin is `https://flutter-monaco.example`, a secure context. Endpoints in `allowedConnectSources` should use `wss://` or `https://`, or `ws://`/`http://` on loopback (`localhost`, `127.0.0.1`, `[::1]`). Listing any other `ws://` or `http://` endpoint, or a bare `*`, makes the editor load from `file://` instead, where Monaco's workers cannot run.
 
-`webview_flutter_windows` 1.3.2 reuses the UI-thread dispatcher queue when another plugin already owns it. Apps can use it alongside `flutter_inappwebview_windows`. If you build with version 0.6.0 of that plugin, use Visual Studio 2022 for its C++ coroutine headers.
+The editor works in the same app as other webview plugins:
 
-To upgrade, update any direct pin or override that forces an older Windows backend, then run `flutter pub upgrade flutter_monaco webview_flutter_windows`. Confirm that your app's `pubspec.lock` selects `webview_flutter_windows` 1.3.2 or a later compatible release, then stop and rebuild the Windows app.
+- **`flutter_inappwebview`**: if you build with version 0.6.0 of its Windows part, `flutter_inappwebview_windows`, use Visual Studio 2022 for its C++ coroutine headers.
+- **`webview_windows`**: prepare it before the first editor opens, otherwise its webviews fail with `unsupported_platform`. The `webview_flutter_windows` README has [the call for that](https://github.com/omar-hanafy/webview_flutter_windows#together-with-webview_windows).
+
+To upgrade, update any direct pin or override that forces an older Windows backend, then run `flutter pub upgrade flutter_monaco webview_flutter_windows`. Confirm that your app's `pubspec.lock` selects `webview_flutter_windows` 1.4.0 or a later compatible release, then stop and rebuild the Windows app.
 
 ### Android
 
@@ -1477,14 +1481,23 @@ When you report the problem, include the console output from the start of the ap
 
 ### Windows WebView2 startup failures
 
-Inspect the `PlatformException.code` passed to `MonacoEditor.onError` or `MonacoDiffEditor.onError`. If you own the controller, catch the exception from `await MonacoController.create()` or `await MonacoDiffController.create()`. These native checks run before either method returns a controller.
+When WebView2 cannot start an editor, `MonacoEditor.onError` or `MonacoDiffEditor.onError` gets a `PlatformException` that names the step that failed and the Windows error. If you own the controller, `await MonacoController.create()` or `await MonacoDiffController.create()` throws it. This is the error on a computer without the WebView2 Runtime:
 
-- **`unsupported_platform`** means a native platform prerequisite failed. Check the first startup messages from `flutter run -d windows` using `webview_flutter_windows` 1.3.2.
-  - `Initializing the UI thread dispatcher queue failed.` means the plugin could not look up or create the thread's queue.
-  - `Windows::Graphics::Capture::GraphicsCaptureSession is not supported.` means Windows could not provide graphics capture in this session.
-  - Windows Runtime (WinRT) or Direct3D 11 initialization can fail without a specific console message. If this happens in a VM or over Remote Desktop, compare with a local desktop session.
-- **`environment_creation_failed`** means WebView2 could not create its browser environment. Check for an installed runtime and install it if missing. If it is present, check that the app can write to its WebView2 user data folder. [WebView2 Runtime installer](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
-- **`webview_creation_failed`** means the browser environment started, but the plugin could not create the WebView2 composition controller or initialize the view. Include the exception message and any HRESULT when reporting the failure.
+```text
+PlatformException(environment_creation_failed, Creating the WebView2 environment failed (CreateCoreWebView2EnvironmentWithOptions: HRESULT 0x80070002)., {hresult: 2147942402, step: environment}, null)
+```
+
+Your code can rely on `code`, `details['step']`, and `details['hresult']`, which is the Windows error as a number, or null if there was none. The message is for people and may change.
+
+- **`environment_creation_failed`** means WebView2 did not start. With `HRESULT 0x80070002`, install its runtime: [WebView2 Runtime installer](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+- **`unsupported_platform`** means a part of Windows that every editor needs is missing or does not work. The step says which one: `windowsRuntime`, `graphicsCapture`, `direct3d11`, `dispatcherQueue`, or `compositor`. If this happens in a VM or over Remote Desktop, compare with a local desktop session.
+- **`webview_creation_failed`** means WebView2 started but could not create the web view, for example because the app cannot write to its WebView2 user data folder.
+
+The `webview_flutter_windows` README lists [every step and the errors with a known cause](https://github.com/omar-hanafy/webview_flutter_windows#a-webview-doesnt-start).
+
+A failed start leaves nothing behind. Retry, or another `create()`, starts from the beginning and works once the cause is gone.
+
+An editor that is already open stops painting when Windows removes the graphics device, for example because its driver was updated. The next time the editor's size or position changes, `FlutterError.onError` gets a `PlatformException` with the code `method_failed`. Only a new editor recovers: dispose the controller and create another one, or give the widget a new `key` if it owns its controller. After an update or a crash of the graphics driver, that is usually not enough: Flutter's own window stays blank or frozen as well until the app is restarted ([flutter/flutter#198615](https://github.com/flutter/flutter/issues/198615)). If the page is changing at the moment the device is removed, an error inside Windows can end the app.
 
 ### macOS: the editor never loads
 
