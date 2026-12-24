@@ -55,6 +55,42 @@ class _GatedSource implements MonacoAssetSource {
   }
 }
 
+/// Windows with a file inside [locked] open: renaming that directory is
+/// refused [refusals] times, until the file is closed.
+final class _LockedDirectory extends IOOverrides {
+  _LockedDirectory(this.locked, {required this.refusals});
+
+  final String locked;
+  int refusals;
+
+  @override
+  Directory createDirectory(String path) {
+    final directory = super.createDirectory(path);
+    if (path != locked || refusals == 0) return directory;
+    return _RefusesRename(directory, () => refusals--);
+  }
+}
+
+class _RefusesRename extends Fake implements Directory {
+  _RefusesRename(this._directory, this._onRefused);
+
+  final Directory _directory;
+  final void Function() _onRefused;
+
+  @override
+  bool existsSync() => _directory.existsSync();
+
+  @override
+  Future<Directory> rename(String newPath) async {
+    _onRefused();
+    throw PathAccessException(
+      _directory.path,
+      const OSError('Access is denied.', 5),
+      'Rename failed',
+    );
+  }
+}
+
 Map<String, String> _bundle(String tag) => {
   'min/vs/loader.js': 'loader $tag',
   'min/vs/editor.js': 'editor $tag',
@@ -205,6 +241,55 @@ void main() {
                 'and 37 more',
           ),
         ),
+      );
+    });
+
+    group('over an old tree with a file open on Windows', () {
+      late File loader;
+
+      setUp(() {
+        loader = File(p.join(target, 'min', 'vs', 'loader.js'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('old');
+      });
+
+      Future<void> extractWith({required int refusals}) => runZoned(
+        () => IOOverrides.runWithIOOverrides(
+          () => extract(_GatedSource(_bundle('new'))),
+          _LockedDirectory(target, refusals: refusals),
+        ),
+        // Skips the waits between the attempts.
+        zoneSpecification: ZoneSpecification(
+          createTimer: (_, parent, zone, _, callback) =>
+              parent.createTimer(zone, Duration.zero, callback),
+        ),
+      );
+
+      test('says what keeps that tree from being replaced', () async {
+        await expectLater(
+          extractWith(refusals: 100),
+          throwsA(
+            isA<FileSystemException>()
+                .having((error) => error.path, 'path', target)
+                .having(
+                  (error) => error.osError?.message,
+                  'reason',
+                  'Access is denied.',
+                ),
+          ),
+        );
+        expect(loader.readAsStringSync(), 'old');
+        expect(cacheEntries(), ['monaco-$_version']);
+      });
+
+      test(
+        'replaces it when the file is closed during the last wait',
+        () async {
+          await extractWith(refusals: 7);
+          expect(complete(), isTrue);
+          expect(loader.readAsStringSync(), 'loader new');
+          expect(cacheEntries(), ['monaco-$_version']);
+        },
       );
     });
 

@@ -442,11 +442,12 @@ Future<void> _installExtraction(
   // open, and antivirus scanners and the search indexer open freshly
   // written files for a moment; back off for up to ~6s before giving up.
   for (var attempt = 1; ; attempt++) {
+    FileSystemException reason;
     try {
       await staging.rename(targetDir);
       return;
-    } on FileSystemException {
-      if (attempt >= 8) rethrow;
+    } on FileSystemException catch (error) {
+      reason = error;
     }
     if (await _isCompleteExtraction(targetDir, monacoVersion)) return;
     if (Directory(targetDir).existsSync()) {
@@ -458,10 +459,13 @@ Future<void> _installExtraction(
         await Directory(targetDir).rename(retired);
         await _deleteQuietly(Directory(retired));
         continue;
-      } on FileSystemException {
-        // Locked, or moved or replaced concurrently: wait and re-check.
+      } on FileSystemException catch (error) {
+        // Locked, or moved or replaced concurrently: wait and re-check. The
+        // rename above failed only because this tree is in the way.
+        reason = error;
       }
     }
+    if (attempt >= 8) throw reason;
     await Future<void>.delayed(Duration(milliseconds: 50 << (attempt - 1)));
   }
 }
