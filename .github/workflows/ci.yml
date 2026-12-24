@@ -164,6 +164,17 @@ jobs:
         run: flutter pub add flutter_inappwebview_windows@0.6.0
       - name: Resolve the lowest Windows backend allowed by flutter_monaco
         run: flutter pub downgrade webview_flutter_windows
+      - name: Link the native code of the lowest backend
+        shell: pwsh
+        run: |
+          # `flutter pub downgrade` changes the lock file only. A plugin's native
+          # code stays linked to the version from before until `pub get` runs.
+          flutter pub get
+          $lowest = (Select-String 'webview_flutter_windows: \^(\S+)' ../pubspec.yaml).Matches[0].Groups[1].Value
+          $linked = (Get-Item windows/flutter/ephemeral/.plugin_symlinks/webview_flutter_windows).Target
+          if ((Split-Path $linked -Leaf) -ne "webview_flutter_windows-$lowest") {
+            throw "Expected version $lowest, but the app is linked to $linked"
+          }
       - name: Install the peer's native build dependencies
         shell: pwsh
         run: |
