@@ -11,8 +11,11 @@ body:
     id: package_version
     attributes:
       label: Package version
-      description: Version from pubspec.yaml or pub.dev
-      placeholder: "1.2.0"
+      description: >-
+        The `flutter_monaco` version in your app's `pubspec.lock`. It can be
+        older than the newest one on pub.dev, also when another package brings
+        flutter_monaco into your app.
+      placeholder: "4.0.1"
     validations:
       required: true
   - type: input
@@ -42,6 +45,16 @@ body:
         - Web
     validations:
       required: true
+  - type: input
+    id: windows_plugins
+    attributes:
+      label: Webview plugins (Windows only)
+      description: >-
+        The `webview_flutter_windows` version in your app's `pubspec.lock`, and
+        any other webview plugins in the app.
+      placeholder: "webview_flutter_windows 1.3.3, flutter_inappwebview 6.1.5"
+    validations:
+      required: false
   - type: textarea
     id: description
     attributes:
@@ -69,11 +82,13 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Logs or error output
-      description: Paste any relevant logs or error output.
+      label: Exact error and console output
+      description: >-
+        Paste the error text and the console output from the start of the app.
+        Write "none" if there is no error.
       render: shell
     validations:
-      required: false
+      required: true
   - type: textarea
     id: additional
     attributes:
