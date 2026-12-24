@@ -6,8 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- A failed start of the editor or the diff editor now writes its complete error to the console, also when the editor files cannot be prepared. An app that showed only a general message used to lose the reason. What the app receives is unchanged, and a failed start still does not go to `FlutterError`.
+- A failed start of the editor or the diff editor now writes its complete error to the console, also when the editor files cannot be prepared. An app that showed only a general message used to lose the reason. Apps still receive the error in the same places, and a failed start still does not go to `FlutterError`.
 - An `onError` callback that throws no longer leaves `MonacoEditor` or `MonacoDiffEditor` on the loading indicator. The error surface with its Retry button appears, and the callback's own exception goes to `FlutterError.reportError`.
+- When the editor files cannot be copied, for example because the disk is full, the error now names the first few files and the reason for each, instead of only how many failed.
+- On Windows, an old copy of the editor files cannot be replaced while one of them is open. The start now waits the full six seconds for that file to be closed, not only three, and the error names the old copy's folder and the reason instead of a temporary folder that no longer exists.
 
 ### Documentation
 - The README's troubleshooting section says where to find the reason of a failed start and what to include in a report.
